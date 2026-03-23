@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Registro de Unidades</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --primary: #1f6feb;
+      --primary-hover: #1a5dcc;
+      --text: #1b1f24;
+      --border: #d0d7de;
+      --ok: #0f9d58;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .container {
+      max-width: 1000px;
+      margin: 24px auto;
+      padding: 0 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    }
+    h1, h2 {
+      margin-top: 0;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    label { font-weight: 600; }
+    input[type="text"],
+    input[type="number"] {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 14px;
+      width: 100%;
+    }
+    .checks {
+      display: flex;
+      gap: 24px;
+      margin-top: 8px;
+    }
+    .checks label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: normal;
+    }
+    .actions {
+      margin-top: 14px;
+      display: flex;
+      gap: 10px;
+    }
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 16px;
+      color: #fff;
+      background: var(--primary);
+      cursor: pointer;
+      font-weight: 700;
+    }
+    button:hover { background: var(--primary-hover); }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    #btnNuevo { background: #6e7781; }
+    #estado {
+      margin-top: 10px;
+      min-height: 20px;
+      font-size: 14px;
+      color: var(--ok);
+      font-weight: 600;
+    }
+    .range-note {
+      margin-top: 6px;
+      font-size: 12px;
+      color: #57606a;
+    }
+    .chart-wrap {
+      position: relative;
+      height: 320px;
+      margin-top: 12px;
+    }
+    .export-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      margin-top: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      padding: 8px;
+      border: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th { background: #f6f8fa; }
+    @media (max-width: 760px) {
+      .grid { grid-template-columns: 1fr; }
+      .checks { flex-direction: column; gap: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Control de Inspeccion de Unidades</h1>
+      <form id="registroForm">
+        <div class="grid">
+          <div class="field">
+            <label for="id_unidad">ID Unidad</label>
+            <input id="id_unidad" name="id_unidad" type="text">
+          </div>
+          <div class="field">
+            <label for="cliente">Cliente</label>
+            <input id="cliente" name="cliente" type="text">
+          </div>
+          <div class="field">
+            <label for="operador">Operador</label>
+            <input id="operador" name="operador" type="text">
+          </div>
+          <div class="field">
+            <label for="aceite">Aceite</label>
+            <input id="aceite" name="aceite" type="number" min="0" max="100" step="any">
+          </div>
+          <div class="field">
+            <label for="refrigerante">Refrigerante</label>
+            <input id="refrigerante" name="refrigerante" type="number" min="0" max="100" step="any">
+          </div>
+          <div class="field">
+            <label for="hidraulico">Hidraulico</label>
+            <input id="hidraulico" name="hidraulico" type="number" min="0" max="100" step="any">
+          </div>
+        </div>
+        <div class="range-note">Rango permitido para niveles: 0 a 100.</div>
+
+        <div class="checks">
+          <label><input id="balatas" name="balatas" type="checkbox"> Balatas</label>
+          <label><input id="focos" name="focos" type="checkbox"> Focos</label>
+        </div>
+
+        <div class="actions">
+          <button id="btnGuardar" type="submit">Guardar</button>
+          <button id="btnNuevo" type="button">Nuevo Registro</button>
+        </div>
+        <div id="estado"></div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Unidades Atendidas por Fecha</h2>
+      <div class="chart-wrap">
+        <canvas id="lineChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Suma de Variables (Barras Apiladas)</h2>
+      <div class="chart-wrap">
+        <canvas id="stackedChart"></canvas>
+      </div>
+      <div class="export-actions">
+        <button type="button" id="btnCsv">Exportar CSV</button>
+        <button type="button" id="btnExcel">Exportar Excel</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Historial de Registros</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>ID Unidad</th>
+              <th>Cliente</th>
+              <th>Operador</th>
+              <th>Aceite</th>
+              <th>Refrigerante</th>
+              <th>Hidraulico</th>
+              <th>Balatas</th>
+              <th>Focos</th>
+            </tr>
+          </thead>
+          <tbody id="historialBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById("registroForm");
+    const btnGuardar = document.getElementById("btnGuardar");
+    const btnNuevo = document.getElementById("btnNuevo");
+    const btnCsv = document.getElementById("btnCsv");
+    const btnExcel = document.getElementById("btnExcel");
+    const estado = document.getElementById("estado");
+    const historialBody = document.getElementById("historialBody");
+
+    let lineChart;
+    let stackedChart;
+    const MIN_NIVEL = 0;
+    const MAX_NIVEL = 100;
+
+    function obtenerPayload() {
+      return {
+        id_unidad: document.getElementById("id_unidad").value.trim(),
+        cliente: document.getElementById("cliente").value.trim(),
+        operador: document.getElementById("operador").value.trim(),
+        aceite: document.getElementById("aceite").value,
+        refrigerante: document.getElementById("refrigerante").value,
+        hidraulico: document.getElementById("hidraulico").value,
+        balatas: document.getElementById("balatas").checked,
+        focos: document.getElementById("focos").checked
+      };
+    }
+
+    async function cargarGraficas() {
+      const respuesta = await fetch("/datos");
+      const datos = await respuesta.json();
+
+      const labels = datos.labels || [];
+
+      if (!lineChart) {
+        lineChart = new Chart(document.getElementById("lineChart"), {
+          type: "bar",
+          data: {
+            labels,
+            datasets: [{
+              label: "Unidades atendidas",
+              data: datos.linea_unidades || [],
+              borderColor: "#1f6feb",
+              backgroundColor: "rgba(31, 111, 235, 0.65)",
+              borderWidth: 1
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              y: { beginAtZero: true }
+            }
+          }
+        });
+      } else {
+        lineChart.data.labels = labels;
+        lineChart.data.datasets[0].data = datos.linea_unidades || [];
+        lineChart.update();
+      }
+
+      const datasetsApilados = [
+        { label: "Aceite", data: datos.stack_aceite || [], backgroundColor: "#1f6feb" },
+        { label: "Refrigerante", data: datos.stack_refrigerante || [], backgroundColor: "#2da44e" },
+        { label: "Hidraulico", data: datos.stack_hidraulico || [], backgroundColor: "#fb8500" },
+        { label: "Balatas", data: datos.stack_balatas || [], backgroundColor: "#9b59b6" },
+        { label: "Focos", data: datos.stack_focos || [], backgroundColor: "#e63946" }
+      ];
+
+      if (!stackedChart) {
+        stackedChart = new Chart(document.getElementById("stackedChart"), {
+          type: "bar",
+          data: { labels, datasets: datasetsApilados },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { stacked: true },
+              y: { stacked: true, beginAtZero: true }
+            }
+          }
+        });
+      } else {
+        stackedChart.data.labels = labels;
+        stackedChart.data.datasets = datasetsApilados;
+        stackedChart.update();
+      }
+
+      renderizarHistorial(datos.historial || []);
+    }
+
+    function renderizarHistorial(rows) {
+      historialBody.innerHTML = "";
+      if (!rows.length) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = '<td colspan="9">Sin registros</td>';
+        historialBody.appendChild(tr);
+        return;
+      }
+
+      for (const row of rows) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${row.fecha}</td>
+          <td>${row.id_unidad}</td>
+          <td>${row.cliente}</td>
+          <td>${row.operador}</td>
+          <td>${row.aceite}</td>
+          <td>${row.refrigerante}</td>
+          <td>${row.hidraulico}</td>
+          <td>${row.balatas}</td>
+          <td>${row.focos}</td>
+        `;
+        historialBody.appendChild(tr);
+      }
+    }
+
+    function validarRangos() {
+      const campos = ["aceite", "refrigerante", "hidraulico"];
+      for (const campo of campos) {
+        const valor = document.getElementById(campo).value;
+        if (valor === "") continue;
+        const numero = Number(valor);
+        if (Number.isNaN(numero) || numero < MIN_NIVEL || numero > MAX_NIVEL) {
+          estado.textContent = `El campo ${campo} debe estar entre ${MIN_NIVEL} y ${MAX_NIVEL}.`;
+          return false;
+        }
+      }
+      return true;
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (btnGuardar.disabled) return;
+      if (!validarRangos()) return;
+
+      btnGuardar.disabled = true;
+      estado.textContent = "";
+
+      try {
+        const respuesta = await fetch("/guardar", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(obtenerPayload())
+        });
+
+        if (!respuesta.ok) {
+          const errorJson = await respuesta.json().catch(() => ({}));
+          throw new Error(errorJson.message || "No se pudo guardar el registro");
+        }
+
+        const resultado = await respuesta.json();
+        estado.textContent = resultado.message || "Registro guardado";
+        await cargarGraficas();
+      } catch (error) {
+        estado.textContent = error.message || "Error al guardar. Intenta nuevamente.";
+        btnGuardar.disabled = false;
+      }
+    });
+
+    btnNuevo.addEventListener("click", () => {
+      form.reset();
+      btnGuardar.disabled = false;
+      estado.textContent = "";
+      document.getElementById("id_unidad").focus();
+    });
+
+    btnCsv.addEventListener("click", () => {
+      window.open("/exportar/csv", "_blank");
+    });
+
+    btnExcel.addEventListener("click", () => {
+      window.open("/exportar/excel", "_blank");
+    });
+
+    cargarGraficas().catch(() => {
+      estado.textContent = "No se pudieron cargar las graficas.";
+    });
+  </script>
+</body>
+</html>
